@@ -125,7 +125,7 @@ FEM がずれたら、まず「メッシュが粗いせい？」「理論の前�
 
 - 先端の中心（y = 10, z = 5）は梁の内部の点なので、画面のクリックでは選べない。
   そのため History Outputs（入力ファイルの `*NODE PRINT, NSET=TIP` の出力）で読む。
-- 参考：View → Standard Views → Top View で横から見て、先端面の z = 5 の節点（y = 20 の側面、節点 2117）を Query すると、
+- 参考：View → Standard Views → Top View で横から見て（PrePoMax の Top View は y 方向から見るので、この梁では横向きの図になる）、先端面の z = 5 の節点（y = 20 の側面、節点 2117）を Query すると、
   U3 = −0.7957 mm で中心と同じ値になる（`img/05_result_U3_tip.jpg`）。
 
 どちらも本文の表（0.7957 mm、30.00 MPa）と一致した。
@@ -137,4 +137,5 @@ FEM がずれたら、まず「メッシュが粗いせい？」「理論の前�
 |---|---|
 | `model.py` | CalculiX の入力ファイルを作る（メッシュ・材料・拘束・荷重） |
 | `check.py` | 計算して、理論解と比べる検証スクリプト |
-| `cantilever_L200_C3D20R.inp` | 本文の L=200 のモデル（PrePoMax で読み込める想定） |
+| `cantilever_L200_C3D20R.inp` | 本文の L=200 のモデル（PrePoMax v3.0.0 で File → New → Import で読み込めることを確認） |
+| `img/` | PrePoMax の確認画面（材料・拘束・荷重・結果） |
