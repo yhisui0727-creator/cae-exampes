@@ -5,12 +5,26 @@ import subprocess
 import tempfile
 
 
+# 使う ccx の場所。環境変数 CCX があればそれを使う（例：PrePoMax に付いてくる Windows 版の ccx）。
+CCX = os.environ.get("CCX", "ccx")
+
+
+def version():
+    """ccx のバージョンの文字列（例 "Version 2.21"）。"""
+    try:
+        r = subprocess.run([CCX, "-v"], capture_output=True, text=True, errors="replace")
+    except OSError:
+        raise SystemExit(f"ccx が見つかりません：{CCX}（環境変数 CCX の場所を確かめてください）")
+    m = re.search(r"Version\s+\S+", r.stdout + r.stderr)
+    return m.group(0) if m else "不明"
+
+
 def run(inp_text, job="job"):
     """入力ファイルの文字列を ccx で解き、(.dat の中身, .frd の中身) を返す。"""
     with tempfile.TemporaryDirectory() as d:
-        with open(os.path.join(d, f"{job}.inp"), "w") as f:
+        with open(os.path.join(d, f"{job}.inp"), "w", newline="\n") as f:
             f.write(inp_text)
-        r = subprocess.run(["ccx", "-i", job], cwd=d, capture_output=True, text=True)
+        r = subprocess.run([CCX, "-i", job], cwd=d, capture_output=True, text=True, errors="replace")
         if r.returncode != 0 or "Job finished" not in r.stdout:
             raise RuntimeError("ccx failed:\n" + r.stdout[-2000:])
         with open(os.path.join(d, f"{job}.dat")) as f:

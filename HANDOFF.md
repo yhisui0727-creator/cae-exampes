@@ -8,8 +8,31 @@
 |---|---|---|---|
 | 02 単純支持梁 | `02_simply_supported/simply_supported_L400_C3D20R.inp` | U3（中央断面の中心 x=200, y=10, z=10・節点 3633。内部の点なので History Outputs の MID） | 約 −0.504 mm |
 | 〃 | 〃 | S11（x=100 の下面の中心 x=100, y=10, z=0・節点 525） | 約 37.5 MPa |
+| 03 等分布荷重 | `03_uniform_load/uniform_load_half_L400_C3D20R.inp` | U3（中央断面の中心 x=200, y=10, z=10・節点 1873。History Outputs の MID） | 約 −0.630 mm |
+| 〃 | 〃 | S11（中央の下面の中心 x=200, y=10, z=0・節点 325） | 約 75.06 MPa |
 
-## いつもの手順（PrePoMax v3.0.0 で確認済み）
+## 先にやる：数値の確認をスクリプトで自動化する（画面操作なし）
+
+PrePoMax に付いてくる CalculiX（Windows 版）で、全例題の検証をまとめて回す。
+画面を操作しなくても「PrePoMax の中のソルバーでも理論解と合う」ことが数分で確かめられる。
+
+1. PrePoMax のフォルダの中から CalculiX の実行ファイル（`ccx` で始まる `.exe`）を探す。
+   見つけた場所はこの下の「確認の記録」に書いておく（2回目からは探さなくてよい）。
+   PrePoMax のフォルダ以外（特に研究・インターンのフォルダ）は探さない。
+2. PowerShell で実行する（Python 3 が必要）。
+
+```
+$env:CCX = "<見つけた ccx の .exe の場所>"
+python run_all.py
+```
+
+3. 先頭に出る ccx のバージョンと、「N 題中 N 題が合格」の行を、下の「確認の記録」に書く。
+   不合格があれば、その例題の出力をそのまま記録する（合わせるためにモデルや許容誤差を変えない）。
+
+## 画面での確認（PrePoMax v3.0.0 で確認済みの手順）
+
+ここは Computer use で PrePoMax を操作する。数値はすでに上で確かめたので、
+メニュー名・操作順を README に書くことと、スクリーンショットを撮ることが目的。
 
 1. File → New。Model Space は 3D、Unit System Type は mm, ton, s, °C。
    （File → Open で `.inp` を開くとエラーになる。必ず New → Import。）
