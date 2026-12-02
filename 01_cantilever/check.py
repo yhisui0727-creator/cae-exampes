@@ -6,11 +6,12 @@
 """
 import os
 import re
-import subprocess
 import sys
-import tempfile
 
-from model import build_inp
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
+import ccx  # noqa: E402
+from model import build_inp  # noqa: E402
+
 
 # ---- 理論解（材料力学の教科書の公式。どの材料力学の教科書にも載っている） ----
 def tip_deflection(P, L, E, I):
@@ -39,62 +40,35 @@ CASES = [
 
 
 def solve(L, b, h, P, etype, nx=None, ny=4, nz=4):
+    """(先端たわみ [mm, 下向き正], 中央上面の σxx [MPa]) を返す。"""
     nx = nx or int(round(L / 5))  # 長さ方向は 5 mm ごと
     inp = build_inp(L, b, h, nx, ny, nz, etype, P, E, NU)
-    with tempfile.TemporaryDirectory() as d:
-        with open(os.path.join(d, "job.inp"), "w") as f:
-            f.write(inp)
-        r = subprocess.run(["ccx", "-i", "job"], cwd=d, capture_output=True, text=True)
-        if r.returncode != 0 or "Job finished" not in r.stdout:
-            raise RuntimeError("ccx failed:\n" + r.stdout[-2000:])
-        dat = open(os.path.join(d, "job.dat")).read()
-        frd = open(os.path.join(d, "job.frd")).read()
-    # 先端のたわみ（.dat の "displacements" の表）
-    m = re.search(r"displacements.*?\n\s*\n\s*(\d+)\s+(\S+)\s+(\S+)\s+(\S+)", dat, re.S)
-    uz = float(m.group(4))
-    # 中央上面の応力 σxx（.frd の STRESS ブロック）
-    tip_node, mid_node = _node_ids(inp)
-    sxx = _frd_value(frd, "STRESS", mid_node, 0)
+    dat, frd = ccx.run(inp)
+    tip = int(re.search(r"\*NSET, NSET=TIP\n(\d+)", inp).group(1))
+    mid = int(re.search(r"\*NSET, NSET=MIDTOP\n(\d+)", inp).group(1))
+    uz = ccx.dat_displacement(dat, tip)[2]
+    sxx = ccx.frd_value(frd, "STRESS", mid, 0)
     return -uz, sxx
 
 
-def _node_ids(inp):
-    tip = int(re.search(r"\*NSET, NSET=TIP\n(\d+)", inp).group(1))
-    mid = int(re.search(r"\*NSET, NSET=MIDTOP\n(\d+)", inp).group(1))
-    return tip, mid
-
-
-def _frd_value(frd, block, node, comp):
-    start = frd.index(f"-4  {block}")
-    for line in frd[start:].splitlines():
-        if line.startswith(" -3"):
-            break
-        if line.startswith(" -1") and int(line[3:13]) == node:
-            return float(line[13 + 12 * comp: 25 + 12 * comp])
-    raise KeyError(node)
-
-
 def main():
-    ok = True
-    print("== 検証ケース（C3D20R：2次の六面体要素） ==")
-    for name, L, b, h, P, q, expect, tol in CASES:
+    print("== 例題01 片持ち梁：検証ケース（C3D20R：2次の六面体要素） ==")
+    results = []
+    for _, L, b, h, P, q, _, _ in CASES:
         defl, sxx = solve(L, b, h, P, "C3D20R")
-        got = defl if q == "defl" else sxx
-        err = (got - expect) / expect * 100
-        passed = abs(err) <= tol
-        ok &= passed
-        unit = "mm" if q == "defl" else "MPa"
-        print(f"{'OK ' if passed else 'NG '} {name}: 期待 {expect:.4g} {unit} / FEM {got:.4g} {unit} / 差 {err:+.2f}% (許容 ±{tol}%)")
+        results.append(defl if q == "defl" else sxx)
+    ok = ccx.report([(c[0], c[6], "mm" if c[5] == "defl" else "MPa", c[7]) for c in CASES], results)
 
     # 理論式そのものも電卓値と一致するか（式の写し間違いの確認）
     I = 20 * 10**3 / 12
     assert abs(tip_deflection(100, 200, E, I) - 0.800) < 1e-3
     assert abs(bending_stress(100, 200, 100, 5, I) - 30.0) < 1e-6
 
-    print("\n== 参考：要素の種類でどれだけ変わるか（L=200, 期待 0.800 mm / 30.0 MPa） ==")
-    for et in ["C3D8", "C3D8I", "C3D20R"]:
-        defl, sxx = solve(200, 20, 10, 100, et)
-        print(f"{et:7s}: たわみ {defl:.4f} mm ({(defl/0.8-1)*100:+.1f}%)  応力 {sxx:.2f} MPa ({(sxx/30-1)*100:+.1f}%)")
+    if "--quick" not in sys.argv:
+        print("\n== 参考：要素の種類でどれだけ変わるか（L=200, 期待 0.800 mm / 30.0 MPa） ==")
+        for et in ["C3D8", "C3D8I", "C3D20R"]:
+            defl, sxx = solve(200, 20, 10, 100, et)
+            print(f"{et:7s}: たわみ {defl:.4f} mm ({(defl/0.8-1)*100:+.1f}%)  応力 {sxx:.2f} MPa ({(sxx/30-1)*100:+.1f}%)")
 
     print("\n結果:", "すべて合格" if ok else "不合格あり")
     sys.exit(0 if ok else 1)

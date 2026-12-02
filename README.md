@@ -11,9 +11,11 @@
 CalculiX（`ccx`）と Python 3 が必要。
 
 ```
-cd 01_cantilever
-python3 check.py   # 全部合格なら終了コード 0
+python3 run_all.py              # 全例題の検証（全部合格なら終了コード 0）
+cd 01_cantilever && python3 check.py   # 1題だけ（参考比較つき）
 ```
+
+PR を出すと、GitHub Actions が同じ検証を自動で実行する。
 
 ## 例題
 
