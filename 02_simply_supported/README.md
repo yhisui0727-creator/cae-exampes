@@ -115,21 +115,53 @@
 
 → **「念のため全部止めておく」は危険。** 支点は、実物が動ける方向を逃がして、必要な方向だけ止める。
 
-## 7. PrePoMax での手順 【未確認：ローカルセッションで確かめる】
+## 7. PrePoMax での手順（PrePoMax v3.0.0 で確認済み）
 
-> この節はまだ実機で確認していない。`HANDOFF.md` の確認待ちリストに入れてある。
+> 確認環境：PrePoMax v3.0.0（同梱の CalculiX は 2.22）、Windows 11。
 
-1. File → New（3D、mm, ton, s, °C）→ File → Import で `simply_supported_L400_C3D20R.inp` を読み込む。
-2. 中身を確認する。
-   - BCs：LEFT（9節点）の U1・U3 = 0、RIGHT（9節点）の U3 = 0、CORNER（1節点）の U2 = 0
-   - Loads：上面中央の線の9節点に F3。合計 −1000 N（端 −41.7 N、要素の境目 −83.3 N、辺の中点 −166.7 N。2次要素の等価節点力）
-3. Analysis → Create → OK、Analysis → Run。
-4. 値を読む。
+**① 新しいモデルを作り、`.inp` を読み込む**
 
-| 読む値 | 場所 | 期待（CalculiX 2.21） |
+- File → New（Ctrl+N）。Model Space は **3D**、Unit System Type は **mm, ton, s, °C** で OK。
+- File → Import（Ctrl+I）で `simply_supported_L400_C3D20R.inp` を選ぶ。
+  （File → Open で `.inp` を直接開くとエラーになる。例題01と同じ。）
+- 左の **FE Model** タブに、Materials (1)・Step-1 → BCs (4)・Loads (9) ができる。
+
+**② 中身を確認する（左のツリーで項目をダブルクリック）**
+
+| 項目 | ツリーの名前 | 確認した値 |
 |---|---|---|
-| U3 | 中央断面の中心（x=200, y=10, z=10、節点 3633）：内部の点なので History Outputs の MID で読む | 約 −0.504 mm |
-| S11 | x = 100 の下面の中心（x=100, y=10, z=0、節点 525） | 約 37.5 MPa |
+| 材料 | Materials → STEEL | Young's modulus 200000 MPa、Poisson's ratio 0.3（`img/01_material.jpg`） |
+| ピン（左）x 方向 | BCs → Displacement_rotation-1 | Node set LEFT（9節点）、U1 = 0 mm（`img/02_bc_left_u1.jpg`） |
+| ピン（左）z 方向 | BCs → Displacement_rotation-2 | Node set LEFT、U3 = 0 mm（`img/03_bc_left_u3.jpg`） |
+| ローラー（右） | BCs → Displacement_rotation-3 | Node set RIGHT（9節点）、U3 = 0 mm（U1 は自由）（`img/04_bc_right_u3.jpg`） |
+| 横ずれ止め | BCs → Displacement_rotation-4 | Node set CORNER（1節点）、U2 = 0 mm（`img/05_bc_corner_u2.jpg`） |
+| 荷重 | Loads → Concentrated_force-1〜9 | F3：端 −41.67 N、境目 −83.33 N、辺の中点 −166.67 N。合計 −1000 N（`img/06_load_node.jpg`） |
+
+- `.inp` の `*BOUNDARY` の1行が、PrePoMax では1つの BC になる。左のピンは「U1」と「U3」の2つに分かれて表示される。
+- ここで、右の支点（Displacement_rotation-3）の **U1 が Unconstrained（自由）** になっていることを必ず確かめる。
+  ここが 0 mm だと、6節の「両端ピン」の失敗例になる。
+
+**③ 解析を実行する**
+
+- Analysis → Create → OK（Analysis-1）、Analysis → Run。
+  前の解析ファイルが残っていると「Overwrite existing analysis files?」と聞かれるので OK。
+- Monitor が「Finished」になったら **Results** を押す。
+
+**④ 値を読む**
+
+| 読む値 | 読み方 | PrePoMax の値 | 期待（CalculiX 2.21） |
+|---|---|---|---|
+| U3（中央断面の中心 x=200, y=10, z=10） | Results タブ → History Outputs → MID → DISPLACEMENTS → **U3 をダブルクリック**（節点 3633 の表が開く） | **−0.5039982 mm** | 約 −0.504 mm |
+| S11（x=100 の下面の中心 x=100, y=10, z=0） | Field Outputs → STRESS → S11。View → Standard Views → **Back View** で下面を表示し、Tools → Query → Vertex/Node で x=100 の幅の真ん中をクリック（節点 525） | **37.5 MPa**（.frd では 37.4988） | 約 37.5 MPa |
+
+- PrePoMax の Standard Views は y 方向を上下として名前が付いている。この梁（z が高さ方向）では、
+  **Front View が上面（z = 20）、Back View が下面（z = 0）** を見る向きになる。Bottom View・Top View は横からの図になる。
+- Back View では x 軸が左向き（x = 0 が右端）になる。Query の表示で X = 100 mm を確かめてから値を読む。
+  隣の節点（X = 102.5 mm、節点 526）を拾うと 38.44 MPa になるので注意。
+- 参考：S11 の最大は 74.3 MPa（下面の中央付近）。M = PL/4 = 100 000 N·mm から σ = 75.0 MPa で、ほぼ合っている。
+
+どちらも本文の表（0.5040 mm、37.50 MPa）と一致した。
+画面：`img/07_history_U3_mid.jpg`、`img/08_result_S11_bottom_x100.jpg`。
 
 ## 8. ファイル
 
@@ -137,4 +169,5 @@
 |---|---|
 | `model.py` | CalculiX の入力ファイルを作る（メッシュ・材料・支点・荷重） |
 | `check.py` | 計算して、理論解と比べる検証スクリプト（参考：メッシュ収束・止めすぎ・ν = 0） |
-| `simply_supported_L400_C3D20R.inp` | 本文の L=400 のモデル（PrePoMax で読み込む） |
+| `simply_supported_L400_C3D20R.inp` | 本文の L=400 のモデル（PrePoMax v3.0.0 で File → New → Import で読み込めることを確認） |
+| `img/` | PrePoMax の確認画面（材料・支点・荷重・結果） |
