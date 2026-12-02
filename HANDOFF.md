@@ -64,10 +64,20 @@ python run_all.py
 
 ### 数値の自動確認（run_all.py）（2026-12-03）
 - 同梱の ccx の場所：PrePoMax v3.0.0 のフォルダ内の `Solver\ccx_dynamic.exe`（バージョンは `ccx_dynamic.exe -v` で **Version 2.22**）。
-- **実行できなかった。** この PC には Python 3 が入っていない。PowerShell で `python run_all.py` を実行すると、
+- 1回目：**実行できなかった。** この PC に Python 3 が入っておらず、`python run_all.py` は
   Microsoft Store の仮のコマンド（`AppData\Local\Microsoft\WindowsApps\python.exe`）が反応して `Python` とだけ表示し、終了コード 9009 で終わった。
-  「N 題中 N 題が合格」の行は出ていない。スクリプトとモデルは変えていない。
-- 次に回すには、オーナーが Python 3 を入れる必要がある（python.org の Windows 版など）。
+- 2回目：オーナーが Python **3.12.10** を入れた（`winget install -e --id Python.Python.3.12`）あと、PowerShell で実行した。
+  - 先頭の表示：`ccx：…\Solver\ccx_dynamic.exe（Version 2.22）`
+  - 結果：**`== 3 題中 3 題が合格 ==`**（終了コード 0）。CalculiX 2.21 で作った期待値と、表示の桁まで同じだった。
+
+| 例題 | 検証ケース | 2.22 の FEM | 差（許容） |
+|---|---|---|---|
+| 01 | 先端たわみ L=200 / 中央上面応力 / 先端たわみ L=100 / L=300 | 0.7957 mm / 30 MPa / 0.09933 mm / 0.6738 mm | −0.54 % / −0.00 % / −0.67 % / −0.18 %（±1〜2 %） |
+| 02 | 中央たわみ L=400 / L/4 下面応力 / 中央たわみ L=200 / L=600 | 0.504 mm / 37.5 MPa / 0.05032 mm / 0.8466 mm | +0.80 % / −0.00 % / +0.64 % / +0.34 %（±2 %） |
+| 03 | 中央たわみ L=400 / 中央下面応力 / 中央たわみ L=200 / L=600 | 0.6297 mm / 75.06 MPa / 0.06289 mm / 1.269 mm | +0.76 % / +0.07 % / +0.62 % / +0.30 %（±2 %） |
+
+- 例題03 も、PrePoMax 同梱のソルバーで理論解と合うことは確かめられた（画面での読み込みは下のとおり未完了）。
+- Python を入れた直後は、開いていた PowerShell では `python` が古い仮のコマンドのままになることがある。PowerShell を開き直してから実行する。
 
 ### 例題03 等分布荷重（2026-12-03、未完了）
 - PrePoMax **v3.0.0** で File → New（3D、mm, ton, s, °C）→ File → Import で `uniform_load_half_L400_C3D20R.inp` を読み込んだ。
