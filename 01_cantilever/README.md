@@ -82,17 +82,54 @@ FEM がずれたら、まず「メッシュが粗いせい？」「理論の前�
 1次の要素（C3D8）は、曲げを受けると**実際より硬くなる**（せん断ロッキングという現象）。
 曲げが主役の問題では、2次要素か C3D8I を選ぶ。
 
-## 6. PrePoMax での手順 【要確認：PrePoMax v2.5 で操作して確定させる】
+## 6. PrePoMax での手順（PrePoMax v3.0.0 で確認済み）
 
-> この節はまだ実機で確認していない下書き。メニュー名・手順は PrePoMax で操作して直すこと。
+> 確認環境：PrePoMax v3.0.0（同梱の CalculiX は 2.22）、Windows 11。
+> ※ 形状から作る手順（FreeCAD で STEP を作る → Import → メッシュ）は別途追記。
 
-1. `cantilever_L200_C3D20R.inp` を PrePoMax に読み込む（File → Import）。
-   ※ 形状から作る手順（FreeCAD で STEP を作る → Import → メッシュ）は別途追記。
-2. 材料：Elastic、E = 200000、ν = 0.3 を確認。
-3. 境界条件：x = 0 の面を Fixed。
-4. 荷重：x = 200 の面に、−z 方向に合計 100 N。
-5. 解析を実行（Analysis → Run）。
-6. 結果：先端中央の U3 と、中央上面の S11 を読む。上の表と同じ値になれば成功。
+**① 新しいモデルを作る**
+
+- File → New（Ctrl+N）。「Model Properties」で Model Space は **3D**、
+  Unit System Type は **mm, ton, s, °C** を選んで OK（力は N、応力は MPa になる）。
+- 注意：何も開いていない状態で File → Open から `.inp` を開くと、
+  「Specified method is not supported」というエラーになった。必ず New → Import の順にする。
+
+**② `.inp` を読み込む**
+
+- File → Import（Ctrl+I）で `cantilever_L200_C3D20R.inp` を選ぶ。
+- 左の **FE Model** タブに、Mesh・Materials (1)・Sections (1)・Steps → Step-1 → BCs (1)・Loads (65) ができる。
+
+**③ 中身を確認する（左のツリーで項目をダブルクリック）**
+
+| 項目 | ツリーの場所 | 確認した値 |
+|---|---|---|
+| 材料 | Materials → STEEL | Elastic：Young's modulus 200000 MPa、Poisson's ratio 0.3（`img/01_material.jpg`） |
+| 固定 | Step-1 → BCs → Displacement_rotation-1 | Node set FIX（x = 0 の65節点）、U1 = U2 = U3 = 0 mm（`img/02_boundary_fixed.jpg`） |
+| 荷重 | Step-1 → Loads → Concentrated_force-1〜65 | x = 200 の65節点への集中荷重。F3 の合計 = −100 N（`img/03_load_node.jpg`） |
+
+- 荷重は「面に 100 N」ではなく、**節点ごとの集中荷重 65 個**として入っている。
+  2次要素（C3D20R）の等価節点力なので、角の節点は +0.52 N（上向き）、辺の中点は −2.08 N などとなり、
+  向きがそろっていなくても正しい。合計が −100 N になっていればよい。
+
+**④ 解析を実行する**
+
+- Analysis → Create で「Create Analysis」を開き、そのまま OK（FEM solver：Calculix、名前 Analysis-1）。
+- Analysis → Run。Monitor 画面が開き、数秒で「Finished」になる。Monitor の **Results** を押すと結果画面に移る。
+
+**⑤ 値を読む**
+
+| 読む値 | 読み方 | PrePoMax の値 | 期待（CalculiX 2.21） |
+|---|---|---|---|
+| S11（中央・上面の中心 x=100, y=10, z=10） | Results タブ → Field Outputs → STRESS → S11 を選ぶ。Tools → Query → Vertex/Node で、上から見た図（初期表示）の梁の真ん中をクリック（節点 3381） | **30 MPa**（.frd では 29.999） | 約 30.0 MPa |
+| U3（先端面の中心 x=200, y=10, z=5） | Results タブ → History Outputs → TIP → DISPLACEMENTS → **U3 をダブルクリック**（節点 1873 の表が開く） | **−0.7956863 mm** | 約 −0.796 mm |
+
+- 先端の中心（y = 10, z = 5）は梁の内部の点なので、画面のクリックでは選べない。
+  そのため History Outputs（入力ファイルの `*NODE PRINT, NSET=TIP` の出力）で読む。
+- 参考：View → Standard Views → Top View で横から見て、先端面の z = 5 の節点（y = 20 の側面、節点 2117）を Query すると、
+  U3 = −0.7957 mm で中心と同じ値になる（`img/05_result_U3_tip.jpg`）。
+
+どちらも本文の表（0.7957 mm、30.00 MPa）と一致した。
+画面：`img/04_result_S11_mid_top.jpg`、`img/06_history_U3_tip_center.jpg`。
 
 ## 7. ファイル
 
