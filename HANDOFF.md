@@ -9,6 +9,9 @@
 | 03 等分布荷重 | `03_uniform_load/uniform_load_half_L400_C3D20R.inp` | U3（中央断面の中心 x=200, y=10, z=10・節点 1873。History Outputs の MID） | 約 −0.630 mm |
 | 〃 | 〃 | S11（中央の下面の中心 x=200, y=10, z=0・節点 325。下面なので Back View。半分モデルの右端＝対称面の下の辺） | 約 75.06 MPa |
 
+> **例題03は止まっている（2026-12-03）：** PrePoMax v3.0.0 が `.inp` の圧力荷重（`*DLOAD` の `要素番号, P2, 0.25`）を読み込めない。
+> クラウドのセッションで荷重の書き方を直してから、もう一度確認する。詳しくは下の「確認の記録」。
+
 ## 先にやる：数値の確認をスクリプトで自動化する（画面操作なし）
 
 PrePoMax に付いてくる CalculiX（Windows 版）で、全例題の検証をまとめて回す。
@@ -58,3 +61,19 @@ python run_all.py
 - PrePoMax **v3.0.0**（同梱 CalculiX **2.22**）で確認。
 - U3（中央断面の中心・節点3633）= −0.5039982 mm、S11（x=100 の下面の中心・節点525）= 37.5 MPa（.frd では 37.4988）。どちらも期待値どおり。
 - BCs は `*BOUNDARY` の行ごとに4つ（LEFT U1、LEFT U3、RIGHT U3、CORNER U2）として読み込まれた。右の支点の U1 は自由のまま。
+
+### 数値の自動確認（run_all.py）（2026-12-03）
+- 同梱の ccx の場所：PrePoMax v3.0.0 のフォルダ内の `Solver\ccx_dynamic.exe`（バージョンは `ccx_dynamic.exe -v` で **Version 2.22**）。
+- **実行できなかった。** この PC には Python 3 が入っていない。PowerShell で `python run_all.py` を実行すると、
+  Microsoft Store の仮のコマンド（`AppData\Local\Microsoft\WindowsApps\python.exe`）が反応して `Python` とだけ表示し、終了コード 9009 で終わった。
+  「N 題中 N 題が合格」の行は出ていない。スクリプトとモデルは変えていない。
+- 次に回すには、オーナーが Python 3 を入れる必要がある（python.org の Windows 版など）。
+
+### 例題03 等分布荷重（2026-12-03、未完了）
+- PrePoMax **v3.0.0** で File → New（3D、mm, ton, s, °C）→ File → Import で `uniform_load_half_L400_C3D20R.inp` を読み込んだ。
+- 読み込みのログに `Error: Failed to import distributed load: *DLOAD` と `There were errors while importing the file/files.` が出た。
+  ログには `481, P2, 0.25` 〜 `509, P2, 0.25` のような要素ごとの圧力の行が並び、途中が「...」で省略されていた（`img/00_import_error_dload.jpg`）。
+- 結果：Materials (1)、BCs (3)（Displacement_rotation-1〜3）は読み込まれたが、**Loads は空**（圧力荷重がない）。このままでは U3・S11 を読めないので、解析はしていない。
+- モデル（`.inp`・`model.py`）は変えていない。
+- 例題01・02の `*CLOAD`（節点ごとの集中荷重）は問題なく読めている。`*DLOAD` の要素番号指定の書き方が PrePoMax の読み込みに合っていないと考えられる。
+  （直し方の候補：上面を `*SURFACE`（要素と面番号の組）で定義して `*DSLOAD` で圧力をかける、など。クラウドのセッションで検討する。）
