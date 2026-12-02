@@ -69,6 +69,15 @@ class BoxMesh:
         """cond(i, j, k) が True になる格子添字の節点番号の一覧（番号順）。"""
         return sorted(n for p, n in self.nid.items() if cond(*p))
 
+    # ---- 要素を探す ----
+    def elem_id(self, i, j, k):
+        """要素の添字 (i, j, k)（0 ≤ i < nx など）の要素番号。"""
+        return k * self.ny * self.nx + j * self.nx + i + 1
+
+    def top_elements(self):
+        """上面（z = h）に接する要素の番号の一覧。上面は CalculiX の面番号 2（節点 5-8-7-6）。"""
+        return [self.elem_id(i, j, self.nz - 1) for j in range(self.ny) for i in range(self.nx)]
+
     # ---- 等価節点力 ----
     def face_x_shear(self, X, P):
         """面 x = X（格子添字）全体に、z 方向の合計 P [N] を一様に分けた節点力 {節点: 力}。
