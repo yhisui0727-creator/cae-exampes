@@ -110,6 +110,8 @@ FEM は ν = 0.3 で +0.76 %、ν = 0 で +0.70 % なので、どちらも残り
 ## 6. PrePoMax での手順 【未確認：ローカルセッションで確かめる】
 
 > この節はまだ実機で確認していない。`HANDOFF.md` の確認待ちリストに入れてある。
+> 2026-12-03 の確認では、PrePoMax v3.0.0 がこの `.inp` の面 TOP（`*SURFACE` に要素番号を直接並べた書き方）を読み込めなかった（`img/01_import_error_surface.jpg`）。
+> 面を要素セットで定義すれば読めることを試しで確かめた。詳しくは `HANDOFF.md` の「確認の記録」。
 
 1. File → New（3D、mm, ton, s, °C）→ File → Import で `uniform_load_half_L400_C3D20R.inp` を読み込む。
 2. 中身を確認する。

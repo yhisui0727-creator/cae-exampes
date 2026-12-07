@@ -9,8 +9,8 @@
 | 03 等分布荷重 | `03_uniform_load/uniform_load_half_L400_C3D20R.inp` | U3（中央断面の中心 x=200, y=10, z=10・節点 1873。History Outputs の MID） | 約 −0.630 mm |
 | 〃 | 〃 | S11（中央の下面の中心 x=200, y=10, z=0・節点 325。下面なので Back View。半分モデルの右端＝対称面の下の辺） | 約 75.06 MPa |
 
-> **例題03は止まっている（2026-12-03）：** PrePoMax v3.0.0 が `.inp` の圧力荷重（`*DLOAD` の `要素番号, P2, 0.25`）を読み込めない。
-> クラウドのセッションで荷重の書き方を直してから、もう一度確認する。詳しくは下の「確認の記録」。
+> **例題03はまだ止まっている（2026-12-03、2回目）：** `*DSLOAD` に直した版でも、PrePoMax v3.0.0 が面 `*SURFACE, NAME=TOP, TYPE=ELEMENT`（`要素番号, S2` の160行）を読み込めない。
+> 面の中身を要素セット1つ（`TOPE, S2`）にした試し版なら読み込めて、期待値どおりの答えが出た。クラウドのセッションで面の書き方を直してから、もう一度確認する。詳しくは下の「確認の記録」。
 
 ## 先にやる：数値の確認をスクリプトで自動化する（画面操作なし）
 
@@ -87,3 +87,18 @@ python run_all.py
 - モデル（`.inp`・`model.py`）は変えていない。
 - 例題01・02の `*CLOAD`（節点ごとの集中荷重）は問題なく読めている。`*DLOAD` の要素番号指定の書き方が PrePoMax の読み込みに合っていないと考えられる。
   （直し方の候補：上面を `*SURFACE`（要素と面番号の組）で定義して `*DSLOAD` で圧力をかける、など。クラウドのセッションで検討する。）
+
+### 例題03 等分布荷重・2回目（2026-12-03、未完了）
+- PR #8 で荷重を `*SURFACE` ＋ `*DSLOAD` に直した版（main の 4a656e3）を、PrePoMax **v3.0.0** で File → New（3D、mm, ton, s, °C）→ File → Import で読み込んだ。
+- ログに `Error: Failed to import surface  TOP: *SURFACE, NAME=TOP, TYPE=ELEMENT` と `There were errors while importing the file/files.` が出た（`img/01_import_error_surface.jpg`）。
+- 結果：Materials (1)・BCs (3) は読み込まれたが、**Surfaces は空、Loads も空**。モデルのツリーは「Model (User Keywords: 1)」となり、
+  `*DSLOAD` は PrePoMax の荷重ではなく、Step-1 の中の生のキーワード（Edit CalculiX Keywords で見える）として残った。面 TOP がないので、このままでは解けない。解析はしていない。
+- モデル（`.inp`・`model.py`）は変えていない。面の番号（S2）は正しい：要素 481 の S2 の4節点はどれも z = 20（上面）。
+- **原因を絞るための試し（リポジトリには入れていない）：** 作業用フォルダに `.inp` の写しを作り、上面の160要素を要素セット `TOPE` にまとめて、
+  面を `*SURFACE, NAME=TOP, TYPE=ELEMENT` ＋ `TOPE, S2` の1行にした。それ以外は同じ。
+  - 読み込みはエラーなし。Surfaces (1) ができた。Loads は空のままで、`*DSLOAD` は同じく Step-1 の生のキーワードとして残った。
+  - Analysis → Create → OK、Analysis → Run で解けた（CalculiX 2.22）。書き出された `Analysis-1.inp` にも `*DSLOAD`・`TOP, P, 0.25` が入っていた。
+  - U3（節点 1873）= **−0.6297498 mm**、S11（節点 325、.frd）= **75.0555 MPa**。期待（約 −0.630 mm・約 75.06 MPa）どおり。
+- わかったこと：PrePoMax v3.0.0 は、`*SURFACE, TYPE=ELEMENT` の行に**要素番号を直接**書くと読めず、**要素セット名**なら読める。
+  直し方の候補：`model.py` で上面の要素を `*ELSET, ELSET=TOPE` にまとめ、面を `TOPE, S2` の1行で定義する。
+  なお `*DSLOAD` は PrePoMax の Loads には出ない（生のキーワードのまま）ので、README の手順では「Loads は空、圧力は Edit CalculiX Keywords の *DSLOAD で確かめる」と書く必要がある。
